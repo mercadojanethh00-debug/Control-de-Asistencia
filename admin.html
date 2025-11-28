@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Panel Admin</title>
+</head>
+<body>
+    <h1>Panel de Administrador</h1>
+    <p>✅ Acceso Autorizado. Este es el panel de gestión.</p>
+    <hr>
+
+    <p>Aquí iría el CRUD de Alumnos y la gestión de usuarios.</p>
+    <button id="logout">Cerrar sesión</button>
+
+    <script type="module">
+        // ===================== IMPORTS =====================
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+        // ===================== CONFIG DE FIREBASE =====================
+        const firebaseConfig = { 
+            s
+        };
+
+        // ===================== INICIALIZACIÓN =====================
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // ===================== 1. SEGURIDAD (Solo Administrador) =====================
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                // No logueado → redirige al login
+                return window.location.href = "index.html";
+            }
+
+            const ref = doc(db, "usuarios", user.uid);
+            const snap = await getDoc(ref);
+
+            // Verifica si el usuario NO es Administrador
+            if (!snap.exists() || snap.data().rol !== "Administrador") {
+                await signOut(auth); // Cierra sesión si el rol es incorrecto
+                window.location.href = "index.html";
+            }
+        });
+
+        // ===================== 2. LOGOUT =====================
+        document.getElementById("logout").addEventListener("click", () => {
+            signOut(auth).then(() => {
+                window.location.href = "index.html";
+            });
+        });
+    </script>
+</body>
+</html>

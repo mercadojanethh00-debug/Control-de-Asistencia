@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACAE - Inicio de Sesión</title>
+
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            background-color: #f8f4e8; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            margin: 0; 
+        }
+        .login-box { 
+            background: white; 
+            padding: 30px; 
+            width: 90%; 
+            max-width: 380px; 
+            border-radius: 10px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
+            text-align: center; 
+        }
+        input { 
+            width: 100%; 
+            padding: 12px; 
+            margin: 8px 0; 
+            border-radius: 6px; 
+            border: 1px solid #bbb; 
+            box-sizing: border-box; 
+        }
+        button { 
+            width: 100%; 
+            padding: 12px; 
+            background-color: #ff9800; 
+            color: white; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            margin-top: 10px; 
+        }
+        button:hover { 
+            background-color: #e78900; 
+        }
+        #errorMsg { 
+            color: red; 
+            font-weight: bold; 
+            margin-top: 10px; 
+            height: 20px; 
+        }
+        #registerLink { 
+            color: #007bff; 
+            text-decoration: none; 
+            margin-top: 15px; 
+            display: inline-block; 
+        }
+    </style>
+</head>
+
+<body>
+    <div class="login-box">
+        <h1>ACAE</h1>
+        <h3>Inicio de Sesión</h3>
+
+        <form id="loginForm">
+            <input type="email" id="email" placeholder="Correo electrónico" required>
+            <input type="password" id="password" placeholder="Contraseña" required>
+            <button type="submit">Entrar</button>
+        </form>
+
+        <p id="errorMsg"></p>
+        <a href="#" id="registerLink">Registrar Preceptor (Solo para pruebas)</a>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBoAXqu4cJL7cXDMKo1a8bFQWHEu2dwFXc",
+            authDomain: "control-de-asistencia-930e1.firebaseapp.com",
+            projectId: "control-de-asistencia-930e1",
+            storageBucket: "control-de-asistencia-930e1.firebasestorage.app",
+            messagingSenderId: "758417190218",
+            appId: "1:758417190218:web:cde9e8bb6387275314a5b3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const loginForm = document.getElementById("loginForm");
+        const errorMsg = document.getElementById("errorMsg");
+        const registerLink = document.getElementById("registerLink");
+
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            errorMsg.textContent = "Procesando...";
+
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value.trim();
+
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                const uid = userCredential.user.uid;
+
+                const ref = doc(db, "usuarios", uid);
+                const snap = await getDoc(ref);
+
+                if (!snap.exists()) {
+                    errorMsg.textContent = "Error: Usuario sin rol asignado.";
+                    return;
+                }
+
+                const rol = snap.data().rol;
+
+                
+                if (rol === "Administrador") {
+                    window.location.href = "admin.html";
+                } else if (rol === "preceptor") {
+                    window.location.href = "preceptor.html";
+                } else {
+                    errorMsg.textContent = "Rol inválido o desconocido.";
+                }
+
+            } catch (error) {
+                errorMsg.textContent = "Error: Credenciales incorrectas.";
+            }
+        });
+
+        registerLink.addEventListener("click", async (e) => {
+            e.preventDefault();
+
+            const email = prompt("Email del nuevo preceptor:");
+            const password = prompt("Contraseña (mínimo 6 caracteres)");
+
+            if (email && password) {
+                try {
+                    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    const uid = userCredential.user.uid;
+
+                    await setDoc(doc(db, "usuarios", uid), { rol: "preceptor" });
+
+                    alert(`Usuario ${email} registrado con éxito.`);
+                } catch (error) {
+                    alert("Error al registrar: " + error.message);
+                }
+            }
+        });
+    </script>
+
+</body>
+</html>

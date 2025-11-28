@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Panel Preceptor</title>
+</head>
+<body>
+    <h1>Panel del Preceptor</h1>
+    <p>✅ Acceso Autorizado. Registro de asistencia.</p>
+    <hr>
+
+    <!-- Entrada del DNI -->
+    <input id="dni" type="text" placeholder="Ingresar DNI del alumno">
+    <button id="buscar">Buscar alumno</button>
+
+    <p id="info"></p>
+
+    <!-- Se muestra solo si encuentra alumno -->
+    <button id="marcar" style="display:none;">Marcar asistencia</button>
+
+    <br><br>
+    <button id="logout">Cerrar sesión</button>
+
+    <script type="module">
+        // ===================== IMPORTS =====================
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            getDoc,
+            collection,
+            query,
+            where,
+            getDocs,
+            addDoc
+        } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+        // ===================== FIREBASE CONFIG =====================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBoAXqu4cJL7cXDMKo1a8bFQWHEu2dwFXc",
+            authDomain: "control-de-asistencia-930e1.firebaseapp.com",
+            projectId: "control-de-asistencia-930e1",
+            storageBucket: "control-de-asistencia-930e1.firebasestorage.app",
+            messagingSenderId: "758417190218",
+            appId: "1:758417190218:web:cde9e8bb6387275314a5b3"
+        };
+
+        // ===================== INICIALIZACIÓN =====================
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // ===================== SEGURIDAD (Solo Preceptor) =====================
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                return window.location.href = "index.html";
+            }
+
+            const ref = doc(db, "usuarios", user.uid);
+            const snap = await getDoc(ref);
+
+            if (!snap.exists() || snap.data().rol !== "preceptor") {
+                await signOut(auth);
+                window.location.href = "index.html";
+            }
+        });
+
+        // ===================== LÓGICA PARA BUSCAR ALUMNO =====================
+        const info = document.getElementById("info");
+        const btnMarcar = document.getElementById("marcar");
+
+        let alumnoActual = null;
+
+        document.getElementById("buscar").addEventListener("click", async () => {
+            const dni = document.getElementById("dni").value.trim();
+
+            if (dni === "") {
+                info.textContent = "Ingresá un DNI.";
+                btnMarcar.style.display = "none";
+                return;
+            }
+
+            const q = query(
+                collection(db, "alumnos"),
+                where("dni", "==", dni)
+            );
+
+            const snap = await getDocs(q);
+
+            if (snap.empty) {
+                info.textContent = "❌ Alumno no encontrado.";
+                btnMarcar.style.display = "none";
+                return;
+            }
+
+            snap.forEach((docu) => {
+                alumnoActual = { id: docu.id, ...docu.data() };
+            });
+
+            info.textContent = `${alumnoActual.nombre} ${alumnoActual.apellido} - ${alumnoActual.curso}`;
+            btnMarcar.style.display = "inline-block";
+        });
+
+        // ===================== MARCAR ASISTENCIA =====================
+        btnMarcar.addEventListener("click", async () => {
+            if (!alumnoActual) return;
+
+            await addDoc(collection(db, "asistencia"), {
+                alumnoId: alumnoActual.id,
+                fecha: new Date().toISOString(),
+                nombre: alumnoActual.nombre,
+                apellido: alumnoActual.apellido,
+                curso: alumnoActual.curso
+            });
+
+            info.textContent = "✅ Asistencia registrada.";
+            btnMarcar.style.display = "none";
+        });
+
+        // ===================== LOGOUT =====================
+        document.getElementById("logout").addEventListener("click", () => {
+            signOut(auth).then(() => {
+                window.location.href = "index.html";
+            });
+        });
+    </script>
+</body>
+</html>
